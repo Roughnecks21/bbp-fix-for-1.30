@@ -154,11 +154,16 @@ modded class CodeLockComponent
         }
     }
 
-    override bool SetLockCode(string pin, bool sync = true)
+    override bool SetLockCode(string pin, bool sync = true, bool enforceMinLength = true)
     {
-        DigitalCodeLock codeLock = DigitalCodeLock.Cast(m_Parent);
-        if (m_HasPIN && pin != m_LockPIN) BBPTrustedLock.Clear(codeLock);
-        return super.SetLockCode(pin, sync);
+        bool pinChanged = m_HasPIN && pin != m_LockPIN;
+        if (!super.SetLockCode(pin, sync, enforceMinLength))
+            return false;
+
+        if (pinChanged)
+            BBPTrustedLock.Clear(DigitalCodeLock.Cast(m_Parent));
+
+        return true;
     }
 
     override void ResetPIN(bool sync = true)
