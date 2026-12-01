@@ -182,7 +182,7 @@ class BBP_BASE extends Fence
 	ItemBase BBPGetAttachedLock()
 	{
 		ItemBase attachedLock = GetCombinationLock();
-		if (!attachedLock) attachedLock = GetCodeLock();
+		if (!attachedLock) attachedLock = ItemBase.Cast(FindAttachmentBySlotName("Att_CodeLock"));
 #ifdef EXPANSIONMODBASEBUILDING
 		if (!attachedLock) attachedLock = ExpansionGetCodeLock();
 #endif
@@ -783,7 +783,9 @@ class BBP_BASE extends Fence
 		//	}
 		//}
 		
-		if ( attachment.IsInherited( ATTACHMENT_COMBINATION_LOCK ) || attachment.IsInherited( ATTACHMENT_CODE_LOCK ) )
+		// The optional BBP Digital Lock addon handles new Digital Code Lock attachments.
+		if ( attachment.IsInherited( ATTACHMENT_CODE_LOCK ) ) return false;
+		if ( attachment.IsInherited( ATTACHMENT_COMBINATION_LOCK ) )
 		{
 			return HasFullyConstructedGate() && !BBP_HasLock() && !IsOpened();
 		}
@@ -982,8 +984,6 @@ class BBP_BASE extends Fence
 				combination_lock.UnlockOnServer( player , this );
 			}
 			
-			DigitalCodeLock nativeLock = GetCodeLock();
-			if (nativeLock) nativeLock.UnlockOnServer(this);
 			SetGateState( CheckGateState() );
 		}
 
@@ -1011,8 +1011,6 @@ class BBP_BASE extends Fence
 				combination_lock.UnlockOnServer( player , this );
 			}
 			
-			DigitalCodeLock nativeLock = GetCodeLock();
-			if (nativeLock) nativeLock.UnlockOnServer(this);
 			SetGateState( CheckGateState() );
 		}
 	}
@@ -1159,20 +1157,6 @@ class BBP_BASE extends Fence
 		return false;
 	}
 
-	// Use Fence's server-side rotation, opened-state and network synchronization.
-	// Only the server-validated trusted-door action may call these helpers.
-	void BBPTrustedOpenDoor()
-	{
-		if (!GetGame().IsServer() || !IsBBPGate() || IsOpened()) return;
-		OpenFence();
-	}
-
-	void BBPTrustedCloseDoor()
-	{
-		if (!GetGame().IsServer() || !IsBBPGate() || !IsOpened()) return;
-		CloseFence();
-	}
-
 	// Keep Expansion gates secured even when vanilla Fence.IsLocked() sees no vanilla lock.
 	override bool CanOpenFence()
 	{
@@ -1242,8 +1226,6 @@ class BBP_BASE extends Fence
 		super.SetActions();
 		
 		AddAction(ActionFoldBaseBuildingObject);
-		AddAction(ActionBBPDigitalCodeLock);
-		AddAction(ActionBBPTrustedOpen);
 		///////////////////////////////////////
 		RemoveAction(ActionDialCombinationLockOnTarget);
 		RemoveAction(ActionNextCombinationLockDialOnTarget);

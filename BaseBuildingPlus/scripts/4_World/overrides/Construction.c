@@ -10,6 +10,21 @@ modded class Construction
 		return super.CanBuildPart(part_name,tool,use_tool);
 	}
 	
+
+	// DayZ 1.30 uses CanBuildPartEx when populating construction action variants.
+	override bool CanBuildPartEx(string partName, ConstructionPartBuildData data)
+	{
+		if (data && data.m_Tool && data.m_Tool.isBBPAdminTool())
+		{
+			if (!IsPartConstructed(partName) && HasRequiredPart(partName) && !HasConflictPart(partName))
+			{
+				data.m_FailureReasonsMask = EConstructionInfoCategories.NONE;
+				return true;
+			}
+		}
+		return super.CanBuildPartEx(partName, data);
+	}
+
 	void BBP_AdminHatchetLockLockableSlots(string part_name, bool repairing = false)
 	{
 		string main_part_name = GetConstructionPart(part_name).GetMainPartName();

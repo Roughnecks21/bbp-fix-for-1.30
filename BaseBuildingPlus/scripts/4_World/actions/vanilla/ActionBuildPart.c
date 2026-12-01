@@ -56,69 +56,45 @@ modded class ActionBuildPart: ActionContinuousBase
 		}
 	}
 
-	override bool ActionCondition( PlayerBase player, ActionTarget target, ItemBase item )
+	override bool ActionCondition(PlayerBase player, ActionTarget target, ItemBase item)
 	{
+		if (!player || !target) return false;
 		Object targetObject = target.GetObject();
+		if (!targetObject) return false;
+		if (player.IsPlacingLocal() || player.IsPlacingServer()) return false;
+		if (player.GetBrokenLegs() == eBrokenLegs.BROKEN_LEGS) return false;
 
-		if ( player.IsPlacingLocal() || player.IsPlacingServer() )
-			return false;
-
-		//Action not allowed if player has broken legs
-		if (player.GetBrokenLegs() == eBrokenLegs.BROKEN_LEGS)
-			return false;
-
-		if (targetObject.IsInherited(BBP_BASE))
+		if (targetObject.IsInherited(BBP_BASE) && !GetGame().IsDedicatedServer())
 		{
-			if ( (!GetGame().IsDedicatedServer()) )
-			{
-				ConstructionActionData construction_action_data = player.GetConstructionActionData();
-				int start_index = construction_action_data.m_PartIndex;
-				if ( construction_action_data.GetConstructionPartsCount() > 0 )
-				{
-					for (int i = 0; i < construction_action_data.GetConstructionPartsCount(); i++)
-					{
-						if ( MiscGameplayFunctions.ComplexBuildCollideCheckClient(player, target, item, i) )
-						{
-							//Print("i: " + i + " | name: " + construction_action_data.GetCurrentBuildPart().GetPartName());
-							return true;
-						}
-						else
-						{
-							construction_action_data.SetNextIndex();
-						}
-					}
-					construction_action_data.m_PartIndex = start_index;
-					//Print("fail | name: " + construction_action_data.GetCurrentBuildPart().GetPartName());
-				}
-				return false;
-			}
+			if (!targetObject.CanUseConstruction() || !targetObject.CanUseConstructionBuild()) return false;
+			ConstructionActionData constructionData = player.GetConstructionActionData();
+			if (!constructionData || !constructionData.GetBuildPartAtIndex(m_VariantID)) return false;
+			return MiscGameplayFunctions.ComplexBuildCollideCheckClient(player, target, item, m_VariantID);
 		}
 
-		return super.ActionCondition( player, target, item );
+		return super.ActionCondition(player, target, item);
 	}
 
-	override void OnFinishProgressServer( ActionData action_data )
+	override void OnFinishProgressServer(ActionData action_data)
 	{
-		//super.OnFinishProgressServer(action_data);
-		BaseBuildingBase base_building = BaseBuildingBase.Cast( action_data.m_Target.GetObject() );
-		Construction construction = base_building.GetConstruction();
-		string objectName = base_building.GetType();
-		string part_name = BuildPartActionData.Cast(action_data).m_PartType;
-		objectName.ToLower();
-		part_name.ToLower();
+		if (!action_data || !action_data.m_Target || !action_data.m_Player) return;
 
-		if ( action_data.m_MainItem.isBBPAdminTool() )
+		ItemBase tool = action_data.m_MainItem;
+		if (tool && tool.isBBPAdminTool())
 		{
-			//build
-			construction.AdminBuildPartServer( action_data.m_Player, part_name, AT_BUILD_PART );
-			action_data.m_MainItem.DecreaseHealth(0, false );
-			}
-			else
-			{
-			super.OnFinishProgressServer(action_data);
-			//add damage to tool
-			action_data.m_MainItem.DecreaseHealth( getBaseBuildToolDamageBBP(), false );
+			BaseBuildingBase building = BaseBuildingBase.Cast(action_data.m_Target.GetObject());
+			BuildPartActionData buildData = BuildPartActionData.Cast(action_data);
+			if (!building || !building.GetConstruction() || !buildData) return;
+
+			string partName = buildData.m_PartType;
+			partName.ToLower();
+			building.GetConstruction().AdminBuildPartServer(action_data.m_Player, partName, AT_BUILD_PART);
+			tool.DecreaseHealth(0, false);
+			return;
 		}
+
+		super.OnFinishProgressServer(action_data);
+		if (tool) tool.DecreaseHealth(getBaseBuildToolDamageBBP(), false);
 	}
 
 	int getBaseBuildToolDamageBBP()
